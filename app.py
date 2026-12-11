@@ -159,8 +159,10 @@ PAGE = """
 """
 
 
+
 @app.route("/", methods=["GET", "POST"])
 def home():
+    output = "Ready. Click a button above to run a C++ action."
     if request.method == "POST":
         action = request.form.get("action", "view_donors")
         if action == "add_donor":
@@ -205,10 +207,9 @@ def home():
             lines = ["7"]
         else:
             lines = ["2"]
-    else:
-        lines = ["2"]
 
-    output = run_cpp(lines)
+        output = run_cpp(lines)
+
     return render_template_string(PAGE, output=output)
 
 
