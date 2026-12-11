@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 import threading
 from datetime import date
@@ -10,7 +11,7 @@ db_lock = threading.Lock()
 
 
 def clean_output(raw: str) -> str:
-    """Keep database messages and records clean while hiding repeated main-menu banners."""
+    """Hide repeated main-menu banners and put piped input prompts on separate lines."""
     lines = raw.splitlines()
     filtered = []
     skip_menu = False
@@ -32,6 +33,8 @@ def clean_output(raw: str) -> str:
             "Exiting application...",
         ):
             continue
+        # Break concatenated piped prompts onto separate lines for readability
+        line = re.sub(r":\s+(?=[A-Z])", ":\n", line)
         filtered.append(line)
     cleaned = "\n".join(filtered).strip()
     return cleaned or raw.strip() or "(No output returned)"
@@ -107,11 +110,11 @@ PAGE = """
     <div class="top-bar">
       <form method="POST">
         <input type="hidden" name="action" value="view_donors" />
-        <button type="submit" class="dark">View All Donors (2)</button>
+        <button type="submit" class="dark">View All Donors </button>
       </form>
       <form method="POST">
         <input type="hidden" name="action" value="view_requests" />
-        <button type="submit" class="dark">View Blood Requests (7)</button>
+        <button type="submit" class="dark">View Blood Requests </button>
       </form>
     </div>
 
