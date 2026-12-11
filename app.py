@@ -12,8 +12,8 @@ def run_cpp(lines: list[str]) -> str:
     if not os.path.exists(BINARY_PATH):
         return "Error: './blood_donor_app' binary was not found."
 
-    # Always append "8" so the C++ program exits cleanly after running the action
-    payload = "\n".join(lines + ["8"]) + "\n"
+    # Append blank lines + "8" so any "Press Enter" pause and the main menu exit cleanly
+    payload = "\n".join(lines + ["", "8", ""]) + "\n"
     with db_lock:
         try:
             proc = subprocess.run(
@@ -21,16 +21,18 @@ def run_cpp(lines: list[str]) -> str:
                 input=payload,
                 text=True,
                 capture_output=True,
-                timeout=10,
+                timeout=5,
             )
             out = proc.stdout.strip()
             if proc.stderr.strip():
                 out += f"\n[stderr]\n{proc.stderr.strip()}"
             return out or "(No output returned)"
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired as exc:
+            partial = (exc.stdout or "").strip()
             return (
-                "Timed out waiting for input. Check that the prompt lines in app.py "
-                "match every cin/readLine prompt in your C++ functions."
+                "Program paused waiting for another input line.\n"
+                "--- Output captured before pause ---\n"
+                f"{partial}"
             )
         except Exception as exc:
             return f"Error running program: {exc}"
