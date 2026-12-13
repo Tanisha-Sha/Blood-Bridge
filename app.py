@@ -10,12 +10,14 @@ BINARY_PATH = "./blood_donor_app"
 db_lock = threading.Lock()
 
 
-def clean_output(raw: str) -> str:
-    """Hide repeated main-menu banners and put piped input prompts on separate lines."""
+def clean_output(raw: str, action: str = "view_donors") -> str:
+    """Return clean status messages for write/delete actions, or full records for view/search."""
     lines = raw.splitlines()
     filtered = []
     skip_menu = False
+
     for line in lines:
+        stripped = line.strip()
         if "BLOOD DONOR FINDER" in line:
             skip_menu = True
             if filtered and set(filtered[-1].strip()) == {"="}:
@@ -23,24 +25,58 @@ def clean_output(raw: str) -> str:
             continue
         if skip_menu:
             if line.startswith("Enter your choice (1-8):"):
-                rest = line.replace("Enter your choice (1-8):", "").strip()
                 skip_menu = False
-                if rest:
-                    filtered.append(rest)
             continue
-        if line.strip() in (
+        if stripped in (
             "Thank you for using Blood Donor Finder!",
             "Exiting application...",
+            "Database connected successfully!",
         ):
             continue
-        # Break concatenated piped prompts onto separate lines for readability
+
+        # Break concatenated piped prompts onto separate lines
         line = re.sub(r":\s+(?=[A-Z])", ":\n", line)
         filtered.append(line)
+
+    # For actions that modify/delete records, show only status/confirmation/error lines
+    if action in ("add_donor", "update_donor", "delete_donor", "add_request"):
+        status_lines = []
+        for item in filtered:
+            for sub in item.splitlines():
+                s = sub.strip()
+                if not s:
+                    continue
+                if (
+                    s.startswith("---")
+                    or s.startswith("Enter ")
+                    or s.endswith(":")
+                ):
+                    continue
+                if any(
+                    k in s.lower()
+                    for k in (
+                        "added",
+                        "updated",
+                        "deleted",
+                        "registered",
+                        "success",
+                        "error",
+                        "invalid",
+                        "not found",
+                        "failed",
+                        "cancelled",
+                        "[!]",
+                    )
+                ):
+                    status_lines.append(s)
+        if status_lines:
+            return "\n".join(dict.fromkeys(status_lines))
+
     cleaned = "\n".join(filtered).strip()
     return cleaned or raw.strip() or "(No output returned)"
 
 
-def run_cpp(lines: list[str]) -> str:
+def run_cpp(lines: list[str],action:str="view_donors") -> str:
     if not os.path.exists(BINARY_PATH):
         return "Error: './blood_donor_app' binary was not found."
 
@@ -58,13 +94,13 @@ def run_cpp(lines: list[str]) -> str:
             combined = proc.stdout
             if proc.stderr.strip():
                 combined += f"\n[stderr]\n{proc.stderr.strip()}"
-            return clean_output(combined)
+            return clean_output(combined,action)
         except subprocess.TimeoutExpired as exc:
             partial = (exc.stdout or "").strip()
             return (
                 "Input validation rejected one of the fields (check phone/date/name format).\n"
                 "--- Output captured ---\n"
-                f"{clean_output(partial)}"
+                f"{clean_output(partial,action)}"
             )
         except Exception as exc:
             return f"Error running program: {exc}"
@@ -241,6 +277,7 @@ PAGE = """
 @app.route("/", methods=["GET", "POST"])
 def home():
     today_str = date.today().strftime("%d-%m-%Y")
+    action="view_donors"
     if request.method == "POST":
         action = request.form.get("action", "view_donors")
         if action == "add_donor":
@@ -301,7 +338,7 @@ def home():
     else:
         lines = ["2"]
 
-    output = run_cpp(lines)
+    output = run_cpp(lines,action)
     return render_template_string(PAGE, output=output, today=today_str)
 
 
