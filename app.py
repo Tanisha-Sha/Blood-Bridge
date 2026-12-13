@@ -46,14 +46,17 @@ def clean_output(raw: str, action: str = "view_donors") -> str:
                 s = sub.strip()
                 if not s:
                     continue
+                low = s.lower()
                 if (
                     s.startswith("---")
                     or s.startswith("Enter ")
                     or s.endswith(":")
+                    or "(y/n)" in low
+                    or low.startswith(("id:", "name:", "age:", "gender:", "blood group:", "phone:", "city:", "last donation"))
                 ):
                     continue
                 if any(
-                    k in s.lower()
+                    k in low
                     for k in (
                         "added",
                         "updated",
@@ -71,10 +74,12 @@ def clean_output(raw: str, action: str = "view_donors") -> str:
                     status_lines.append(s)
         if status_lines:
             return "\n".join(dict.fromkeys(status_lines))
+        if action == "delete_donor":
+            return "Donor deleted."
 
     cleaned = "\n".join(filtered).strip()
     return cleaned or raw.strip() or "(No output returned)"
-
+   
 
 def run_cpp(lines: list[str],action:str="view_donors") -> str:
     if not os.path.exists(BINARY_PATH):
